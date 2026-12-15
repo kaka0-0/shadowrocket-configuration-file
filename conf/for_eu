@@ -1,59 +1,253 @@
-# Shadowrocket: 2026-11-19
+
+# Shadowrocket: 2026-12-15
+# Configuration: for_eu
+# Architecture: Reverse Split Tunneling
+# Default policy: PROXY
+# DNS: AdGuard Home + encrypted fallback
+
+
 [General]
+
+# ==================================================
+# DNS / AdGuard Home
+# ==================================================
+
+# Основной DNS — собственный AdGuard Home
 dns-server = https://dns.y8s33fl.space/dns-query
-ipv6 = false
-fallback-dns-server = 9.9.9.9, system, 1.1.1.1, https://8.8.8.8/dns-query
+
+# Резервные зашифрованные DNS — Quad9 / Cloudflare
+fallback-dns-server = https://9.9.9.9/dns-query, https://1.1.1.1/dns-query
+
+# Не использовать системный DNS автоматически
+dns-fallback-system = false
+dns-direct-system = false
+
+# Разрешить DNS-ответы с приватными IP
 private-ip-answer = true
-udp-policy-not-supported-behaviour = REJECT
+
+# Не подменять адрес назначения прокси записями Host
 use-local-host-item-for-proxy = false
+
+
+# ==================================================
+# IPv6
+# ==================================================
+
+ipv6 = false
+
+
+# ==================================================
+# UDP
+# ==================================================
+
 udp-relay = true
-# QUIC режется только для трафика в прокси (браузеры/YouTube уходят на TCP); DIRECT сохраняет HTTP/3
+udp-policy-not-supported-behaviour = REJECT
+
+
+# ==================================================
+# QUIC / HTTP3
+# ==================================================
+
+# Блокировка QUIC только для проксируемого трафика.
+# DIRECT сохраняет поддержку HTTP/3.
 block-quic = all-proxy
+
+
+# ==================================================
+# Configuration Update
+# ==================================================
+
 update-url = https://raw.githubusercontent.com/kaka0-0/shadowrocket-configuration-file/refs/heads/main/conf/for_eu
 
+
 [Rule]
-# === Local Network / LAN ===
+
+# ==================================================
+# 01. Local Network / LAN — DIRECT
+# ==================================================
+
+# Локальные домены
 DOMAIN-SUFFIX,ip6-localhost,DIRECT
 DOMAIN-SUFFIX,ip6-loopback,DIRECT
 DOMAIN-SUFFIX,lan,DIRECT
 DOMAIN-SUFFIX,local,DIRECT
 DOMAIN-SUFFIX,localhost,DIRECT
-IP-CIDR,0.0.0.0/8,DIRECT,no-resolve
+
+# IPv4: LAN, CGNAT, Tailscale, Loopback, Multicast
 IP-CIDR,10.0.0.0/8,DIRECT,no-resolve
 IP-CIDR,100.64.0.0/10,DIRECT,no-resolve
 IP-CIDR,127.0.0.0/8,DIRECT,no-resolve
+IP-CIDR,169.254.0.0/16,DIRECT,no-resolve
 IP-CIDR,172.16.0.0/12,DIRECT,no-resolve
 IP-CIDR,192.168.0.0/16,DIRECT,no-resolve
 IP-CIDR,224.0.0.0/4,DIRECT,no-resolve
+IP-CIDR,255.255.255.255/32,DIRECT,no-resolve
+
+# IPv6: резерв на случай включения IPv6
 IP-CIDR6,::1/128,DIRECT,no-resolve
 IP-CIDR6,FC00::/7,DIRECT,no-resolve
 IP-CIDR6,FE80::/10,DIRECT,no-resolve
+IP-CIDR6,FF00::/8,DIRECT,no-resolve
 
-# === Собственные зарубежные VPS — через PROXY ===
-DOMAIN,sw.y8s33fl.space,PROXY
 
-# === Ручные домены — ВСЕГДА DIRECT ===
-IP-CIDR,83.141.70.1/32,DIRECT,no-resolve
-IP-CIDR6,2a14:a084:1f11::2/128,DIRECT,no-resolve
+# ==================================================
+# 02. Personal Infrastructure — PROXY / DIRECT
+# ==================================================
+
+# AdGuard Home — прямой доступ к DNS
+# Исключение должно находиться выше общего домена
+DOMAIN,dns.y8s33fl.space,DIRECT
+
+# Собственная инфраструктура — через PROXY
+DOMAIN-SUFFIX,y8s33fl.space,PROXY
+
+# Индивидуальное исключение DuckDNS
+DOMAIN,mida6.duckdns.org,PROXY
+
+
+# ==================================================
+# 03. Trusted Services / Manual Exceptions — DIRECT
+# ==================================================
+
 DOMAIN-SUFFIX,netcraze.pro,DIRECT
-DOMAIN-SUFFIX,y8s33fl.space,DIRECT
 DOMAIN-SUFFIX,lampa.mx,DIRECT
 DOMAIN-SUFFIX,duckdns.org,DIRECT
-IP-CIDR,5.35.114.178/32,DIRECT,no-resolve
 
-# geosite:category-ru + whitelist
+# Прямой доступ к доверенным IP-адресам
+IP-CIDR,83.141.70.1/32,DIRECT,no-resolve
+IP-CIDR,5.35.114.178/32,DIRECT,no-resolve
+IP-CIDR6,2A14:A084:1F11::2/128,DIRECT,no-resolve
+
+
+# ==================================================
+# 04. AI Services — PROXY
+# Приоритет над общими правилами DIRECT
+# ==================================================
+
+# OpenAI / ChatGPT
+RULE-SET,https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/master/rule/Shadowrocket/OpenAI/OpenAI.list,PROXY
+
+# Anthropic / Claude
+RULE-SET,https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/master/rule/Shadowrocket/Claude/Claude.list,PROXY
+DOMAIN-SUFFIX,claude.com,PROXY
+DOMAIN-SUFFIX,claudeusercontent.com,PROXY
+
+# Google Gemini / AI Studio
+RULE-SET,https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/master/rule/Shadowrocket/Gemini/Gemini.list,PROXY
+DOMAIN,aistudio.google.com,PROXY
+DOMAIN,generativelanguage.googleapis.com,PROXY
+
+# Microsoft Copilot
+RULE-SET,https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/master/rule/Shadowrocket/Copilot/Copilot.list,PROXY
+
+# Perplexity
+DOMAIN-SUFFIX,perplexity.ai,PROXY
+DOMAIN-SUFFIX,pplx.ai,PROXY
+
+# Grok / xAI
+DOMAIN-SUFFIX,grok.com,PROXY
+DOMAIN-SUFFIX,x.ai,PROXY
+
+# Cursor
+DOMAIN-SUFFIX,cursor.com,PROXY
+DOMAIN-SUFFIX,cursor.sh,PROXY
+
+# Hugging Face
+DOMAIN-SUFFIX,huggingface.co,PROXY
+DOMAIN-SUFFIX,hf.co,PROXY
+
+# OpenRouter
+DOMAIN-SUFFIX,openrouter.ai,PROXY
+
+# Mistral AI
+DOMAIN-SUFFIX,mistral.ai,PROXY
+
+
+# ==================================================
+# 05. Telegram — PROXY
+# Домены и прямые подключения по IP
+# ==================================================
+
+# Автоматически обновляемый список
+RULE-SET,https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/master/rule/Shadowrocket/Telegram/Telegram.list,PROXY
+
+# Резервные доменные правила
+DOMAIN-SUFFIX,t.me,PROXY
+DOMAIN-SUFFIX,telegram.org,PROXY
+DOMAIN-SUFFIX,telegram.me,PROXY
+DOMAIN-SUFFIX,tdesktop.com,PROXY
+DOMAIN-SUFFIX,telegra.ph,PROXY
+DOMAIN-SUFFIX,telesco.pe,PROXY
+
+# IP-подсети Telegram
+IP-CIDR,91.108.4.0/22,PROXY,no-resolve
+IP-CIDR,91.108.8.0/22,PROXY,no-resolve
+IP-CIDR,91.108.12.0/22,PROXY,no-resolve
+IP-CIDR,91.108.16.0/22,PROXY,no-resolve
+IP-CIDR,91.108.20.0/22,PROXY,no-resolve
+IP-CIDR,91.108.56.0/22,PROXY,no-resolve
+IP-CIDR,91.105.192.0/23,PROXY,no-resolve
+IP-CIDR,149.154.160.0/20,PROXY,no-resolve
+IP-CIDR,185.76.151.0/24,PROXY,no-resolve
+IP-CIDR,95.161.64.0/20,PROXY,no-resolve
+
+
+# ==================================================
+# 06. YouTube / GitHub — PROXY
+# ==================================================
+
+RULE-SET,https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/master/rule/Shadowrocket/YouTube/YouTube.list,PROXY
+RULE-SET,https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/master/rule/Shadowrocket/GitHub/GitHub.list,PROXY
+
+
+# ==================================================
+# 07. Russian Services — DIRECT
+# ==================================================
+
+# Yandex
 RULE-SET,https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/master/rule/Shadowrocket/Yandex/Yandex.list,DIRECT
+
+# VK / Mail / OK
 RULE-SET,https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/master/rule/Shadowrocket/VK/VK.list,DIRECT
 DOMAIN-SUFFIX,mycdn.me,DIRECT
+
+# Российские доменные зоны
 DOMAIN-SUFFIX,ru,DIRECT
 DOMAIN-SUFFIX,su,DIRECT
+
+# .рф
 DOMAIN-SUFFIX,xn--p1ai,DIRECT
 
-# === Router Management Domains ===
+# .москва
+DOMAIN-SUFFIX,xn--80adxhks,DIRECT
+
+# .сайт
+DOMAIN-SUFFIX,xn--80aswg,DIRECT
+
+# .рус
+DOMAIN-SUFFIX,xn--p1acf,DIRECT
+
+# .moscow
+DOMAIN-SUFFIX,moscow,DIRECT
+
+
+# ==================================================
+# 08. Router Management — DIRECT
+# ==================================================
+
+# Keenetic / Netcraze
+DOMAIN-SUFFIX,keenetic.net,DIRECT
+DOMAIN-SUFFIX,keenetic.io,DIRECT
+
+# Aruba
 DOMAIN,instant.arubanetworks.com,DIRECT
 DOMAIN,setmeup.arubanetworks.com,DIRECT
+
+# ASUS
 DOMAIN,router.asus.com,DIRECT
 DOMAIN,www.asusrouter.com,DIRECT
+
+# Other routers
 DOMAIN-SUFFIX,hiwifi.com,DIRECT
 DOMAIN-SUFFIX,leike.cc,DIRECT
 DOMAIN-SUFFIX,miwifi.com,DIRECT
@@ -67,7 +261,11 @@ DOMAIN-SUFFIX,zte.home,DIRECT
 DOMAIN-SUFFIX,tplogin.cn,DIRECT
 DOMAIN-SUFFIX,wifi.cmcc,DIRECT
 
-# === Zoom — всегда DIRECT ===
+
+# ==================================================
+# 09. Zoom — DIRECT
+# ==================================================
+
 DOMAIN-SUFFIX,zoom.us,DIRECT
 DOMAIN-SUFFIX,zoom.com,DIRECT
 DOMAIN-SUFFIX,zoomcloud.com,DIRECT
@@ -75,32 +273,41 @@ DOMAIN-SUFFIX,zoomstatic.com,DIRECT
 DOMAIN-SUFFIX,zmassets.com,DIRECT
 DOMAIN-SUFFIX,zoomgov.com,DIRECT
 
-# IP-geo чекеры (geosite:category-ip-geo-detect)
+
+# ==================================================
+# 10. IP / DNS Diagnostics
+# ==================================================
+
+# Проверка IP прямого подключения
 DOMAIN-SUFFIX,ifconfig.me,DIRECT
 DOMAIN,checkip.amazonaws.com,DIRECT
-DOMAIN-SUFFIX,ip-api.com,DIRECT
-DOMAIN-SUFFIX,ipinfo.io,DIRECT
 DOMAIN-SUFFIX,ipify.org,DIRECT
 
-# Telegram: официальные подсети (core.telegram.org/resources/cidr.txt)
-IP-CIDR,91.108.4.0/22,PROXY,no-resolve
-IP-CIDR,91.108.8.0/22,PROXY,no-resolve
-IP-CIDR,91.108.12.0/22,PROXY,no-resolve
-IP-CIDR,91.108.16.0/22,PROXY,no-resolve
-IP-CIDR,91.108.20.0/22,PROXY,no-resolve
-IP-CIDR,91.108.56.0/22,PROXY,no-resolve
-IP-CIDR,91.105.192.0/23,PROXY,no-resolve
-IP-CIDR,149.154.160.0/20,PROXY,no-resolve
-IP-CIDR,185.76.151.0/24,PROXY,no-resolve
-IP-CIDR,95.161.64.0/20,PROXY,no-resolve
+# Проверка IP прокси
+DOMAIN-SUFFIX,ipinfo.io,PROXY
+DOMAIN-SUFFIX,ip-api.com,PROXY
+DOMAIN-SUFFIX,2ip.io,PROXY
 
-# geosite:steam
+# Проверка DNS и возможных утечек
+DOMAIN-SUFFIX,ipleak.net,PROXY
+DOMAIN-SUFFIX,browserleaks.com,PROXY
+DOMAIN-SUFFIX,browserleaks.org,PROXY
+DOMAIN-SUFFIX,dnsleaktest.com,PROXY
+DOMAIN-SUFFIX,dnsleak.com,PROXY
+DOMAIN-SUFFIX,whoer.net,PROXY
+
+
+# ==================================================
+# 11. Gaming — DIRECT
+# ==================================================
+
+# Steam / Valve
 RULE-SET,https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/master/rule/Shadowrocket/Steam/Steam.list,DIRECT
 
-# geosite:epicgames
+# Epic Games
 RULE-SET,https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/master/rule/Shadowrocket/Epic/Epic.list,DIRECT
 
-# geosite:riot (нет готового RULE-SET — ручные домены)
+# Riot Games
 DOMAIN-SUFFIX,riotgames.com,DIRECT
 DOMAIN-SUFFIX,riotstatic.com,DIRECT
 DOMAIN-SUFFIX,leagueoflegends.com,DIRECT
@@ -108,7 +315,7 @@ DOMAIN-SUFFIX,valorant.com,DIRECT
 DOMAIN-SUFFIX,playvalorant.com,DIRECT
 DOMAIN-SUFFIX,pvp.net,DIRECT
 
-# Origin / EA
+# Electronic Arts / Origin
 DOMAIN-SUFFIX,origin.com,DIRECT
 DOMAIN-SUFFIX,ea.com,DIRECT
 
@@ -122,39 +329,65 @@ DOMAIN-SUFFIX,playstation.net,DIRECT
 DOMAIN-SUFFIX,psn.com,DIRECT
 DOMAIN-SUFFIX,sonyentertainmentnetwork.com,DIRECT
 
-# geosite:twitch (JSON: DirectSites; twitch-ads как отдельный PROXY — нет .list)
+# Xbox
+DOMAIN-SUFFIX,xbox.com,DIRECT
+DOMAIN-SUFFIX,xboxlive.com,DIRECT
+DOMAIN-SUFFIX,xboxservices.com,DIRECT
+DOMAIN-SUFFIX,xboxab.com,DIRECT
+
+
+# ==================================================
+# 12. Twitch — DIRECT
+# ==================================================
+
 RULE-SET,https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/master/rule/Shadowrocket/Twitch/Twitch.list,DIRECT
 
-# AI (до Microsoft DIRECT: иначе Copilot/Bing уходят напрямую)
-RULE-SET,https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/master/rule/Shadowrocket/OpenAI/OpenAI.list,PROXY
-RULE-SET,https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/master/rule/Shadowrocket/Claude/Claude.list,PROXY
-DOMAIN-SUFFIX,claude.com,PROXY
-DOMAIN-SUFFIX,claudeusercontent.com,PROXY
-RULE-SET,https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/master/rule/Shadowrocket/Gemini/Gemini.list,PROXY
-RULE-SET,https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/master/rule/Shadowrocket/Copilot/Copilot.list,PROXY
 
-# geosite:youtube / github / telegram
-RULE-SET,https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/master/rule/Shadowrocket/YouTube/YouTube.list,PROXY
-RULE-SET,https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/master/rule/Shadowrocket/GitHub/GitHub.list,PROXY
-RULE-SET,https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/master/rule/Shadowrocket/Telegram/Telegram.list,PROXY
+# ==================================================
+# 13. Apple / Microsoft — DIRECT
+# Системные сервисы, облака и обновления
+# ==================================================
 
-# geosite:apple / microsoft
 RULE-SET,https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/master/rule/Shadowrocket/Apple/Apple.list,DIRECT
 RULE-SET,https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/master/rule/Shadowrocket/Microsoft/Microsoft.list,DIRECT
 
-# Блок AdGuard для трафика в FINAL: домен резолвится (нужно для GEOIP),
-# AdGuard (null_ip) ответил 0.0.0.0 → REJECT. Без no-resolve — иначе не сработает.
+
+# ==================================================
+# 14. AdGuard Home — Null IP Protection
+# ==================================================
+
+# Дополнительная блокировка для доменов,
+# не совпавших с предыдущими правилами.
+# Без no-resolve: требуется DNS-разрешение.
 IP-CIDR,0.0.0.0/32,REJECT
 
-# Всё российское по IP
+
+# ==================================================
+# 15. Russian IP Addresses — DIRECT
+# ==================================================
+
+# Определение российских ресурсов по GeoIP
 GEOIP,RU,DIRECT
 
-# Дефолт
+
+# ==================================================
+# 16. Default Routing — PROXY
+# ==================================================
+
+# Весь трафик, не совпавший с предыдущими правилами
 FINAL,PROXY
 
+
 [Host]
-# Bootstrap DoH: имя DNS-сервера не резолвится через него самого
+
+# ==================================================
+# Static DNS / Bootstrap
+# ==================================================
+
+# Bootstrap собственного DoH-сервера
 dns.y8s33fl.space = 5.35.114.178
-# ФНС — статический DNS (при недоступности ЛК проверить актуальность IP)
+
+# ФНС — статические DNS-записи
+# Проверять актуальность при проблемах с доступом
 lkfl2.nalog.ru = 213.24.64.175
 lknpd.nalog.ru = 213.24.64.181
